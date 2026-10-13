@@ -4,6 +4,7 @@ local template = s(
 /**
  *    author:  espacio
  *    created: @time$
+ *    xTTC: m
 **/
 #include <iostream>
 #include <cstdint>
@@ -61,6 +62,77 @@ int32_t main() {
                 return sn(nil, { t("{auto [x,y] = solve(); cout << x << \" \" << y << endl;}") })
             end
         end, { 3 }),
+        code = i(0)
+    }, {
+        delimiters = "@$"
+    })
+)
+
+local template2 = s(
+    { trig = "xtemp", dsrc = "Competetive Programming Template - 2" },
+    fmta([[
+/**
+ *    author:  espacio
+ *    created: @time$
+ *    xTTC: @exp$
+**/
+#include <iostream>
+#include <cstdint>
+#include <vector>
+#include <random>
+#include <chrono>
+
+using namespace std;
+
+#define int long long
+constexpr int inf = 1000000000000000000;
+
+using pii = pair<int, int>;
+using pll = pair<long long, long long>;
+
+using vi = vector<int>; using vvi = vector<vi>;
+using vii = vector<pii>; using vvii = vector<vii>;
+using vb = vector<bool>; using vvb = vector<vb>;
+using vc = vector<char>; using vvc = vector<vc>;
+using vs = vector<string>; using vvs = vector<vs>;
+
+#define ff first
+#define ss second
+
+mt19937_64 rng(chrono::steady_clock::now().time_since_epoch().count());
+
+/** small observations:
+**/
+
+@type$ solve() {
+    @code$
+}
+
+int32_t main() {
+    ios_base::sync_with_stdio(false);
+    cin.tie(NULL);
+    @main$@cmd$
+    return 0;
+}
+  ]], {
+        exp = i(1),
+        time = d(2, function()
+            return sn(nil, t(os.date("%d.%m.%Y %H:%M:%S")))
+        end),
+        main = c(3, { t({ "int t; cin>>t;", "    while(t--)", "        " }), t("") }),
+        type = c(4, { t("int"), t("void"), t("bool"), t("ll"), t("string"), t("double"), t("long double"), t("pii") }),
+        cmd = d(5, function(args, _)
+            local snipText = args[1][1];
+            if (snipText == "int" or snipText == "ll" or snipText == "double" or snipText == "long double" or snipText == "string") then
+                return sn(nil, { t("cout << solve() << endl;") })
+            elseif (snipText == "void") then
+                return sn(nil, { t("solve();") })
+            elseif (snipText == "bool") then
+                return sn(nil, { t("cout << (solve() ? \"YES\" : \"NO\") << endl;") })
+            elseif (snipText == "pii") then
+                return sn(nil, { t("{auto [x,y] = solve(); cout << x << \" \" << y << endl;}") })
+            end
+        end, { 4 }),
         code = i(0)
     }, {
         delimiters = "@$"
@@ -844,8 +916,55 @@ struct CHT {
     }, { delimiters = "@$" })
 )
 
+local fenwtree = s(
+    { trig = "FENWICK", dsrc = "Fenwick Tree Snippet" },
+    fmta([[
+template <typename T>
+struct FenwickTree {
+    int n;
+    vector<T> bit;
+
+    FenwickTree(int n) {
+        this->n = n;
+        bit.assign(n + 1, 0); // 1-indexed internally
+    }
+
+    FenwickTree(const vector<T>& a) : FenwickTree(a.size()) {
+        for (int i = 0; i < n; i++) {
+            add(i, a[i]);
+        }
+    }
+
+    void add(int i, T delta) {
+        for (++i; i <= n; i += i & -i) {
+            bit[i] += delta;
+        }
+    }
+
+    void set(int i, T val, const vector<T>& arr) {
+        add(i, val - arr[i]);
+    }
+
+    T query(int i) {
+        T sum = 0;
+        for (++i; i > 0; i -= i & -i) {
+            sum += bit[i];
+        }
+        return sum;
+    }
+
+    T query(int l, int r) {
+        if (l > r) return 0;
+        return query(r) - query(l - 1);
+    }
+};
+  ]], {
+    }, { delimiters = "^$" })
+)
+
 return {
     template,
+    template2,
     sparse_table,
     dsu,
     transpose,
@@ -860,5 +979,6 @@ return {
     stress_test,
     stress_checker,
     nCr,
-    cht
+    cht,
+    fenwtree
 }
