@@ -962,6 +962,72 @@ struct FenwickTree {
     }, { delimiters = "^$" })
 )
 
+local point = s(
+    { trig = "POINT2D", dsrc = "2D Point" },
+    fmta([[
+struct Point {
+    int x,y;
+
+    Point(int x, int y): x(x), y(y) {}
+
+    Point(): x(0), y(0) {}
+
+    bool operator<(const Point& other) const {
+        if (x!=other.x) return x<other.x;
+        return y<other.y;
+    }
+
+    bool operator==(const Point& other) const {
+        return x==other.x && y==other.y;
+    }
+
+    Point operator+(const Point& other) const {
+        return Point(x+other.x, y+other.y);
+    }
+
+    Point operator-(const Point& other) const {
+        return Point(x-other.x, y-other.y);
+    }
+
+    long long cross(const Point& other) const {
+        return (x*other.y) - (y*other.x);
+    }
+};
+
+int cross_product(Point a, Point b, Point c) {
+    return (b-a).cross(c-b);
+}
+  ]], {
+    }, { delimiters = "^$" })
+)
+
+local hull = s(
+    { trig = "HULL", dsrc = "Convex Hull" },
+    fmta([[
+vector<Point> build_hull(vector<Point> points) {
+    int n=points.size();
+    vector<Point> hull;
+
+    // lower hull
+    for (int i=0; i<n; i++) {
+        while (hull.size()>=2 && cross_product(hull[hull.size()-2], hull.back(), points[i])<=0) hull.pop_back();
+        hull.push_back(points[i]);
+    }
+
+    // upper hull
+    int lower_size=hull.size();
+    for (int i=n-1; i>=0; i--) {
+        while (hull.size()>lower_size && cross_product(hull[hull.size()-2], hull.back(), points[i])<=0) hull.pop_back();
+        hull.push_back(points[i]);
+    }
+
+    hull.pop_back();
+    return hull;
+}
+  ]], {
+    }, { delimiters = "^$" })
+)
+
 return {
     template,
     template2,
@@ -980,5 +1046,6 @@ return {
     stress_checker,
     nCr,
     cht,
-    fenwtree
+    fenwtree,
+    point, hull
 }
