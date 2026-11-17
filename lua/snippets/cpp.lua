@@ -1028,6 +1028,135 @@ vector<Point> build_hull(vector<Point> points) {
     }, { delimiters = "^$" })
 )
 
+local two_sat = s(
+    { trig = "TwoSAT", dsrc = "Two SAT" },
+    fmta([[
+struct TwoSAT {
+    int n;
+    vector<vector<int>> adj, adj_rev;
+    vector<int> order, comp, assignment;
+    vector<bool> vis;
+
+    // n is the number of variables (0-indexed)
+    TwoSAT(int n) : n(n), adj(2 * n), adj_rev(2 * n), assignment(n), comp(2 * n, -1), vis(2 * n, false) {}
+
+    // Helper to add a directed implication edge: u implies v
+    void add_edge(int u, int v) {
+        adj[u].push_back(v);
+        adj_rev[v].push_back(u);
+    }
+
+    // Add a standard OR clause: (var_u == val_u) OR (var_v == val_v)
+    void add_clause(int u, bool val_u, int v, bool val_v) {
+        // Node 2*i represents True, Node 2*i+1 represents False
+        int lit_u = 2 * u + (val_u ? 0 : 1); 
+        int lit_v = 2 * v + (val_v ? 0 : 1);
+        
+        int neg_u = lit_u ^ 1; // Bitwise XOR flips between True (even) and False (odd)
+        int neg_v = lit_v ^ 1;
+        
+        // !u => v
+        add_edge(neg_u, lit_v);
+        // !v => u
+        add_edge(neg_v, lit_u);
+    }
+
+    // Force a specific variable to a specific truth value
+    void force_value(int u, bool val_u) {
+        // (var_u == val_u) OR (var_u == val_u)
+        add_clause(u, val_u, u, val_u);
+    }
+
+    void dfs1(int u) {
+        vis[u] = true;
+        for (int v : adj[u]) {
+            if (!vis[v]) dfs1(v);
+        }
+        order.push_back(u); // Record finish times
+    }
+
+    void dfs2(int u, int id) {
+        comp[u] = id;
+        for (int v : adj_rev[u]) {
+            if (comp[v] == -1) dfs2(v, id);
+        }
+    }
+
+    // Solves the 2-SAT instance. Returns true if satisfiable.
+    bool satisfiable() {
+        // 1. Build topological order using DFS on original graph
+        for (int i = 0; i < 2 * n; i++) {
+            if (!vis[i]) dfs1(i);
+        }
+        
+        // 2. Find SCCs using DFS on reversed graph in reverse topological order
+        int id = 0;
+        for (int i = 2 * n - 1; i >= 0; i--) {
+            int u = order[i];
+            if (comp[u] == -1) {
+                dfs2(u, id++);
+            }
+        }
+        
+        // 3. Check for contradictions and build the assignment
+        for (int i = 0; i < n; i++) {
+            if (comp[2 * i] == comp[2 * i + 1]) {
+                return false; // A variable and its negation are in the same SCC
+            }
+            // Assign True if the SCC of the True literal appears strictly AFTER 
+            // the SCC of the False literal in the topological sort.
+            assignment[i] = comp[2 * i] > comp[2 * i + 1];
+        }
+        return true;
+    }
+
+    void reset() {
+        for (int i = 0; i < 2 * n; i++) {
+            adj[i].clear();       // .clear() keeps capacity, avoiding re-allocation
+            adj_rev[i].clear();
+            comp[i] = -1;
+            vis[i] = false;
+        }
+        order.clear();
+    }
+/*
+ * 2-SAT (Kosaraju's Algorithm)
+ * 
+ * Initialization:
+ * TwoSAT ts(n);                     // n = number of boolean variables (0-indexed)
+ * 
+ * Core Constraints (u, v are variable indices 0 to n-1):
+ * ts.add_clause(u, true, v, true);  // (u OR v)
+ * ts.add_clause(u, false, v, true); // (!u OR v)  -> "If u is true, v must be true"
+ * ts.force_value(u, true);          // Force u to be TRUE
+ * ts.force_value(u, false);         // Force u to be FALSE
+ * ts.reset();                       // Avoids reallocation
+ * 
+ * Common CP Derived Constraints:
+ * 1. u XOR v (Exactly one must be true, u != v):
+ *    ts.add_clause(u, true, v, true);
+ *    ts.add_clause(u, false, v, false);
+ * 
+ * 2. u XNOR v (Must have same truth value, u == v):
+ *    ts.add_clause(u, false, v, true);
+ *    ts.add_clause(u, true, v, false);
+ * 
+ * 3. At most one is true (!u OR !v):
+ *    ts.add_clause(u, false, v, false);
+ * 
+ * Solving:
+ * if (ts.satisfiable()) {
+ *     // Formula is solvable! 
+ *     // ts.assignment[i] contains the resulting boolean state of variable i
+ * } else {
+ *     // No valid assignment exists
+ * }
+ */
+};
+  ]], {
+    }, { delimiters = "^$" })
+)
+
 return {
     template,
     template2,
@@ -1047,5 +1176,6 @@ return {
     nCr,
     cht,
     fenwtree,
-    point, hull
+    point, hull,
+    two_sat
 }
