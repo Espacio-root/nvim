@@ -1157,6 +1157,137 @@ struct TwoSAT {
     }, { delimiters = "@$" })
 )
 
+
+local rolling_hash = s(
+    { trig = "RollingHash", dsrc = "Rolling Hash" },
+    fmta([[
+/*
+ * Anti-hack 64-bit Double Rolling Hash (C++17)
+ * Headers: <chrono>, <cstdint>, <memory>, <random>, <vector>
+ *
+ * Usage:
+ *   DoubleHash dh(s);                        // strings / non-negative arrays (default offset = 1)
+ *   DoubleHash dh(v, 31);                    // shift so every (v[i] + offset) is in [1, 999]
+ *   uint64_t sub = dh.get(l, r);             // O(1) hash of inclusive 0-indexed range [l, r]
+ *   uint64_t all = DoubleHash::hash_all(v, 31); // O(n) hash of whole container, no prefix arrays
+ *
+ * Note: Always store hashes as uint64_t (not int). All instances share the same random (B1, B2).
+ */
+struct DoubleHash {
+    static constexpr long long M1 = 1'000'000'007, M2 = 1'000'000'009;
+    inline static std::mt19937_64 rng{
+        std::chrono::steady_clock::now().time_since_epoch().count() ^
+        reinterpret_cast<uintptr_t>(std::make_unique<char>().get())
+    };
+    inline static const long long B1 = std::uniform_int_distribution<long long>(1000, M1 - 2)(rng);
+    inline static const long long B2 = std::uniform_int_distribution<long long>(1000, M2 - 2)(rng);
+
+    std::vector<long long> h1, h2, p1, p2;
+
+    // O(n) precomputation for range queries; ensure (s[i] + offset) >= 1
+    template <class T>
+    DoubleHash(const T& s, long long offset = 1)
+        : h1(s.size() + 1, 0), h2(s.size() + 1, 0), p1(s.size() + 1, 1), p2(s.size() + 1, 1) {
+        for (size_t i = 0; i < s.size(); ++i) {
+            long long v = static_cast<long long>(s[i]) + offset;
+            h1[i + 1] = (h1[i] * B1 + v) % M1;
+            h2[i + 1] = (h2[i] * B2 + v) % M2;
+            p1[i + 1] = (p1[i] * B1) % M1;
+            p2[i + 1] = (p2[i] * B2) % M2;
+        }
+    }
+
+    // O(1) hash of inclusive slice s[l..r] (0-indexed)
+    uint64_t get(int l, int r) const {
+        long long r1 = (h1[r + 1] - h1[l] * p1[r - l + 1]) % M1;
+        long long r2 = (h2[r + 1] - h2[l] * p2[r - l + 1]) % M2;
+        if (r1 < 0) r1 += M1;
+        if (r2 < 0) r2 += M2;
+        return (uint64_t(r1) << 32) | uint64_t(r2);
+    }
+
+    // O(n) hash of entire vector/string without storing prefix arrays
+    template <class T>
+    static uint64_t hash_all(const T& s, long long offset = 1) {
+        long long a = 0, b = 0;
+        for (auto x : s) {
+            long long v = static_cast<long long>(x) + offset;
+            a = (a * B1 + v) % M1;
+            b = (b * B2 + v) % M2;
+        }
+        return (uint64_t(a) << 32) | uint64_t(b);
+    }
+};
+  ]], {
+    }, { delimiters = "@$" })
+)
+
+local scc = s(
+    { trig = "SCC", dsrc = "Strongly Connected Components" },
+    fmta([=[
+vector<bool> visited; // keeps track of which vertices are already visited
+
+// runs depth first search starting at vertex v.
+// each visited vertex is appended to the output vector when dfs leaves it.
+void dfs(int v, vector<vector<int>> const& adj, vector<int> &output) {
+    visited[v] = true;
+    for (auto u : adj[v])
+        if (!visited[u])
+            dfs(u, adj, output);
+    output.push_back(v);
+}
+
+// input: adj -- adjacency list of G
+// output: components -- the strongy connected components in G
+// output: adj_cond -- adjacency list of G^SCC (by root vertices)
+void strongly_connected_components(vector<vector<int>> const& adj,
+                                  vector<vector<int>> &components,
+                                  vector<vector<int>> &adj_cond) {
+    int n = (int)adj.size()-1;
+    components.clear(), adj_cond.clear();
+
+    vector<int> order; // will be a sorted list of G's vertices by exit time
+
+    visited.assign(n+1, false);
+
+    // first series of depth first searches
+    for (int i = 1; i <= n; i++)
+        if (!visited[i])
+            dfs(i, adj, order);
+
+    // create adjacency list of G^T
+    vector<vector<int>> adj_rev(n+1);
+    for (int v = 1; v <= n; v++)
+        for (int u : adj[v])
+            adj_rev[u].push_back(v);
+
+    visited.assign(n+1, false);
+    reverse(order.begin(), order.end());
+
+    vector<int> roots(n+1, 0); // gives the root vertex of a vertex's SCC
+
+    // second series of depth first searches
+    for (auto v : order)
+        if (!visited[v]) {
+            std::vector<int> component;
+            dfs(v, adj_rev, component);
+            components.push_back(component);
+            int root = *component.begin();
+            for (auto u : component)
+                roots[u] = root;
+        }
+
+    // add edges to condensation graph
+    adj_cond.assign(n+1, {});
+    for (int v = 1; v <= n; v++)
+        for (auto u : adj[v])
+            if (roots[v] != roots[u])
+                adj_cond[roots[v]].push_back(roots[u]);
+}
+  ]=], {
+    }, { delimiters = "@$" })
+)
+
 return {
     template,
     template2,
@@ -1177,5 +1308,7 @@ return {
     cht,
     fenwtree,
     point, hull,
-    two_sat
+    two_sat,
+    rolling_hash,
+    scc
 }
