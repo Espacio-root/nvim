@@ -1298,6 +1298,131 @@ void strongly_connected_components(vector<vector<int>> const& adj,
     }, { delimiters = "@$" })
 )
 
+local ntt = s(
+    { trig = "NTT", dsrc = "Number Theoretic Transform" },
+    fmta([=[
+namespace NTT {
+constexpr int32_t MOD = 998244353;
+constexpr int32_t ROOT = 3;
+
+int32_t power(int64_t a, int64_t e) {
+    int64_t r = 1;
+    a %= MOD;
+    if (a < 0) a += MOD;
+    while (e > 0) {
+        if (e & 1) r = r * a % MOD;
+        a = a * a % MOD;
+        e >>= 1;
+    }
+    return (int32_t)r;
+}
+
+void ntt(vector<int32_t>& a, bool invert) {
+    int32_t n = (int32_t)a.size();
+    if (n <= 1) return;
+
+    static vector<int32_t> rev;
+    static vector<int32_t> roots{0, 1};
+
+    if ((int32_t)rev.size() != n) {
+        int32_t k = __builtin_ctz(n);
+        rev.assign(n, 0);
+        for (int32_t i = 0; i < n; ++i) {
+            rev[i] = (rev[i >> 1] >> 1) | ((i & 1) << (k - 1));
+        }
+    }
+    if ((int32_t)roots.size() < n) {
+        int32_t k = __builtin_ctz((int32_t)roots.size());
+        roots.resize(n);
+        while ((1 << k) < n) {
+            int64_t e = power(ROOT, (MOD - 1) >> (k + 1));
+            for (int32_t i = 1 << (k - 1); i < (1 << k); ++i) {
+                roots[2 * i] = roots[i];
+                roots[2 * i + 1] = (int32_t)(roots[i] * e % MOD);
+            }
+            ++k;
+        }
+    }
+
+    for (int32_t i = 0; i < n; ++i) {
+        if (i < rev[i]) swap(a[i], a[rev[i]]);
+    }
+
+    for (int32_t len = 1; len < n; len <<= 1) {
+        for (int32_t i = 0; i < n; i += 2 * len) {
+            for (int32_t j = 0; j < len; ++j) {
+                int32_t u = a[i + j];
+                int32_t v = (int32_t)((int64_t)a[i + j + len] * roots[len + j] % MOD);
+                a[i + j] = u + v < MOD ? u + v : u + v - MOD;
+                a[i + j + len] = u - v >= 0 ? u - v : u - v + MOD;
+            }
+        }
+    }
+
+    if (invert) {
+        reverse(a.begin() + 1, a.end());
+        int64_t inv_n = power(n, MOD - 2);
+        for (int32_t& x : a) x = (int32_t)(x * inv_n % MOD);
+    }
+}
+
+vector<int> multiply(const vector<int>& a, const vector<int>& b) {
+    if (a.empty() || b.empty()) return {};
+    int32_t need = (int32_t)a.size() + (int32_t)b.size() - 1;
+    int32_t n = 1;
+    while (n < need) n <<= 1;
+
+    vector<int32_t> fa(n, 0), fb(n, 0);
+    for (size_t i = 0; i < a.size(); ++i) {
+        int32_t v = (int32_t)(a[i] % MOD);
+        fa[i] = v < 0 ? v + MOD : v;
+    }
+    for (size_t i = 0; i < b.size(); ++i) {
+        int32_t v = (int32_t)(b[i] % MOD);
+        fb[i] = v < 0 ? v + MOD : v;
+    }
+
+    ntt(fa, false);
+    ntt(fb, false);
+    for (int32_t i = 0; i < n; ++i) {
+        fa[i] = (int32_t)((int64_t)fa[i] * fb[i] % MOD);
+    }
+    ntt(fa, true);
+
+    vector<int> res(need);
+    for (int32_t i = 0; i < need; ++i) res[i] = fa[i];
+    return res;
+}
+
+// Computes P(x)^exp mod 998244353 in 2 NTTs (requires deg(P) * exp < 2^23)
+vector<int> poly_pow(vector<int> a, int64_t exp) {
+    while (!a.empty() && a.back() % MOD == 0) a.pop_back();
+    if (exp == 0) return {1};
+    if (a.empty()) return {0};
+
+    int64_t need = ((int64_t)a.size() - 1) * exp + 1;
+    int32_t n = 1;
+    while (n < need) n <<= 1;
+
+    vector<int32_t> fa(n, 0);
+    for (size_t i = 0; i < a.size(); ++i) {
+        int32_t v = (int32_t)(a[i] % MOD);
+        fa[i] = v < 0 ? v + MOD : v;
+    }
+
+    ntt(fa, false);
+    for (int32_t& x : fa) x = power(x, exp);
+    ntt(fa, true);
+
+    vector<int> res(need);
+    for (int64_t i = 0; i < need; ++i) res[i] = fa[i];
+    return res;
+}
+}  // namespace NTT
+  ]=], {
+    }, { delimiters = "@$" })
+)
+
 return {
     template,
     template2,
@@ -1320,5 +1445,6 @@ return {
     point, hull,
     two_sat,
     rolling_hash,
-    scc
+    scc,
+    ntt
 }
